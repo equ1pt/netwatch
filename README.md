@@ -1,9 +1,21 @@
-# NetWatch
+<div align="center">
 
-**Нативный монитор сетевого трафика, процессов и подозрительной активности для Windows (Rust + Win32 + ETW).**  
-*Native Windows network traffic, process & suspicious activity monitor written in Rust.*
+<img src="assets/logo.svg" alt="NetWatch logo" width="96" height="96" />
 
-> **Скачать готовый `.exe` (Windows x64):** [GitHub Releases (последняя версия)](https://github.com/equ1pt/netwatch/releases/latest)
+<h1>NetWatch</h1>
+
+**Нативный монитор сетевого трафика, процессов и подозрительной активности для Windows (Rust + Win32 + ETW)**  
+*Native Windows network traffic, process & suspicious activity monitor written in Rust*
+
+[![Скачивания](https://img.shields.io/github/downloads/equ1pt/netwatch/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F&color=2ea043)](https://github.com/equ1pt/netwatch/releases/latest)
+[![Версия](https://img.shields.io/github/v/release/equ1pt/netwatch?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=d97706)](https://github.com/equ1pt/netwatch/releases/latest)
+[![License](https://img.shields.io/github/license/equ1pt/netwatch?color=0969da)](LICENSE)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0969da)
+![Rust](https://img.shields.io/badge/Rust-Win32%20%2B%20ETW-6e7681)
+
+[Скачать готовый `.exe` (Windows x64) → GitHub Releases](https://github.com/equ1pt/netwatch/releases/latest)
+
+</div>
 
 ---
 
@@ -55,16 +67,63 @@ cargo build --release
 
 ---
 
-## Локальные данные и приватность
+## Безопасность
 
-NetWatch хранит все настройки, кэш и журналы исключительно локально в профиле пользователя (`%APPDATA%\NetWatch\`):
+- **Ничего не отправляет.** Нет телеметрии и скрытых загрузок: программа работает локально, единственные внешние запросы идут к VirusTotal API v3 (`virustotal.com`) и только при наличии введённого вами API-ключа. Весь исходный код открыт в `src/`.
+- **Только наблюдение.** NetWatch не устанавливает драйверы ядра, не меняет реестр и системные политики, не завершает процессы без участия пользователя.
+- **Все данные хранятся локально.** Настройки, кэш VirusTotal, история запусков и белый список лежат в `%APPDATA%\NetWatch\` (`config.json`, `vt_cache.json`, `launch_history.jsonl`, `whitelist.json`).
+- **Защиту Windows не трогает.** Defender, UAC, SmartScreen и брандмауэр остаются без изменений.
 
-- `config.json` — настройки интерфейса, трея, уведомлений и API-ключ VirusTotal (если задан);
-- `vt_cache.json` — локальный кэш ответов VirusTotal;
-- `launch_history.jsonl` — журнал истории запусков процессов;
-- `whitelist.json` — пользовательские исключения (доверенные процессы и папки).
+> [!WARNING]
+> NetWatch — это инструмент мониторинга и диагностики, а не замена антивирусу. Эвристический скоринг (0–100) и ETW-события могут давать ложные срабатывания на легитимных программах — их можно добавить в белый список в 1 клик.
 
-Программа **не отправляет телеметрию**. Единственные внешние запросы выполняются к API VirusTotal (`virustotal.com`) и только при наличии введённого пользователем API-ключа.
+---
+
+## Вопросы
+
+<details>
+<summary><b>Антивирус или SmartScreen ругается на netwatch.exe</b></summary>
+<br/>
+
+Бинарник `netwatch.exe` не подписан коммерческим EV-сертификатом подписи кода, а также использует системные Win32 API и ETW-трассировку для чтения списка процессов, соединений и путей к файлам — из-за этого Windows SmartScreen или эвристика отдельных антивирусов могут реагировать на новый файл.
+
+Что можно сделать:
+- сверить контрольную сумму `SHA-256` файла `netwatch.exe` с хэшем, указанным на странице [релиза](https://github.com/equ1pt/netwatch/releases/latest);
+- проверить файл на VirusTotal;
+- собрать `.exe` самостоятельно из открытого исходного кода командой `cargo build --release`.
+
+</details>
+
+<details>
+<summary><b>Зачем права администратора? Можно ли запускать без них?</b></summary>
+<br/>
+
+Запускать без прав администратора можно — таблица активных TCP/UDP-соединений, список процессов, проверка цифровых подписей и VirusTotal будут работать.
+
+Права администратора нужны только для запуска сессии **ETW (Event Tracing for Windows)**, которая в реальном времени отслеживает DNS-запросы, запуск дочерних процессов и обращения к чувствительным файлам.
+
+</details>
+
+<details>
+<summary><b>Нужен ли интернет и API-ключ VirusTotal?</b></summary>
+<br/>
+
+Нет, для локального мониторинга интернет не требуется. Программа полностью работает офлайн: собирает соединения, события ETW, проверяет подписи и считает эвристический риск без выхода в сеть.
+
+Интернет и бесплатный API-ключ VirusTotal нужны только для проверки хэшей файлов (`SHA-256`) и IP-адресов через VirusTotal API v3 (ключ вводится в настройках внутри приложения и хранится локально в `%APPDATA%\NetWatch\config.json`).
+
+</details>
+
+<details>
+<summary><b>Как полностью удалить программу и её данные?</b></summary>
+<br/>
+
+NetWatch не требует установки и не прописывается в реестр или автозагрузку. Для полного удаления достаточно:
+1. Закрыть программу через меню трея (**«Выход»**).
+2. Удалить скачанный файл `netwatch.exe`.
+3. При необходимости удалить папку настроек и журналов: `%APPDATA%\NetWatch`.
+
+</details>
 
 ---
 
